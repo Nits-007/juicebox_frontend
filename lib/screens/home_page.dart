@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -19,11 +20,12 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final TextEditingController queryController = TextEditingController();
+  final List<TextEditingController> criteriaControllers = [TextEditingController()];
   final TextEditingController limitController =
       TextEditingController(text: '100');
+  int? selectedDistance;
 
   bool isLoading = false;
-  bool headless = true;
 
   List<ProfileModel> profiles = [];
 
@@ -33,10 +35,26 @@ class _HomePageState extends State<HomePage> {
   Future<void> startScraping() async {
     FocusScope.of(context).unfocus();
 
-    if (queryController.text.trim().isEmpty) {
+    final activeCriteria = criteriaControllers.map((c) => c.text.trim()).where((e) => e.isNotEmpty).toList();
+
+    if (queryController.text.trim().isEmpty || activeCriteria.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            queryController.text.trim().isEmpty
+                ? 'Enter a search query'
+                : 'Enter at least one criteria',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final fetchLimit = int.tryParse(limitController.text);
+    if (fetchLimit == null || fetchLimit <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enter a search query'),
+          content: Text('Enter a valid positive number for fetch limit'),
         ),
       );
       return;
@@ -52,8 +70,9 @@ class _HomePageState extends State<HomePage> {
     try {
       final result = await ApiService.scrape(
         query: queryController.text.trim(),
+        criteria: activeCriteria,
         fetchLimit: int.parse(limitController.text),
-        headless: headless,
+        distance: selectedDistance,
       );
 
       final List data = result['data'];
@@ -139,10 +158,65 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 14),
+                      ...criteriaControllers.asMap().entries.map((entry) {
+                        int idx = entry.key;
+                        TextEditingController controller = entry.value;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: controller,
+                                  style: const TextStyle(color: Colors.white),
+                                  decoration: InputDecoration(
+                                    hintText: 'Criteria',
+                                    hintStyle: const TextStyle(color: Colors.white54),
+                                    filled: true,
+                                    fillColor: Colors.black26,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (criteriaControllers.length > 1)
+                                IconButton(
+                                  icon: const Icon(Icons.remove_circle, color: Colors.redAccent),
+                                  onPressed: () {
+                                    setState(() {
+                                      criteriaControllers.removeAt(idx);
+                                    });
+                                  },
+                                ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              criteriaControllers.add(TextEditingController());
+                            });
+                          },
+                          icon: const Icon(Icons.add_circle_outline, color: Colors.blueAccent),
+                          label: const Text(
+                            'Add criteria',
+                            style: TextStyle(color: Colors.blueAccent, fontSize: 16),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                       TextField(
                         controller: limitController,
                         keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
                         style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
                           hintText: 'Fetch limit',
@@ -156,20 +230,37 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      SwitchListTile(
-                        value: headless,
-                        title: const Text(
-                          'Run Headless',
-                          style: TextStyle(color: Colors.white),
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<int?>(
+                        value: selectedDistance,
+                        dropdownColor: const Color(0xFF1E293B),
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          hintText: 'Distance Filter (Optional)',
+                          hintStyle: const TextStyle(color: Colors.white54),
+                          filled: true,
+                          fillColor: Colors.black26,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
-                        onChanged: (v) {
+                        items: const [
+                          DropdownMenuItem(value: null, child: Text('Any distance')),
+                          DropdownMenuItem(value: 15, child: Text('Within 15 miles')),
+                          DropdownMenuItem(value: 25, child: Text('Within 25 miles')),
+                          DropdownMenuItem(value: 50, child: Text('Within 50 miles')),
+                          DropdownMenuItem(value: 100, child: Text('Within 100 miles')),
+                          DropdownMenuItem(value: 150, child: Text('Within 150 miles')),
+                          DropdownMenuItem(value: 200, child: Text('Within 200 miles')),
+                        ],
+                        onChanged: (value) {
                           setState(() {
-                            headless = v;
+                            selectedDistance = value;
                           });
                         },
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 16),
                       SizedBox(
                         width: double.infinity,
                         height: 55,

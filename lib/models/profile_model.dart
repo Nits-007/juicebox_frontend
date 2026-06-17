@@ -1,22 +1,25 @@
 class ProfileModel {
   final String name;
-  final String city;
-  final String state;
-  final String fullLocation;
+  final String linkedinUrl;
+  final String location;
+  final String jobTitle;
+  final String company;
 
   ProfileModel({
     required this.name,
-    required this.city,
-    required this.state,
-    required this.fullLocation,
+    required this.linkedinUrl,
+    required this.location,
+    required this.jobTitle,
+    required this.company,
   });
 
   factory ProfileModel.fromJson(Map<String, dynamic> json) {
     return ProfileModel(
       name: json['name'] ?? '',
-      city: json['city'] ?? '',
-      state: json['state'] ?? '',
-      fullLocation: json['full_location'] ?? '',
+      linkedinUrl: json['linkedin_url'] ?? '',
+      location: json['location'] ?? '',
+      jobTitle: json['job_title'] ?? '',
+      company: json['company'] ?? '',
     );
   }
 }
